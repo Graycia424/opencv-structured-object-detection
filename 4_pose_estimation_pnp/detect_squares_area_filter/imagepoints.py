@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 from datetime import datetime
 
-# ---------------- 改进版跳动过滤 ----------------
+# ---------------- 跳动过滤 ----------------
 def filter_jumping_squares(squares, prev_squares, jump_threshold=50):
     """
     对每个方块独立判断跳动，超出阈值的不输出
@@ -40,7 +40,7 @@ def filter_jumping_squares(squares, prev_squares, jump_threshold=50):
 def sort_squares_corners(squares):
     """
     输入: squares = [(x, y, w, h), ...]
-    输出: 按左上、左下、右上、右下顺序排序的坐标
+    输出: 按左上、右上、右下、左下顺序排序的坐标
     使用质心 + 象限判断
     """
     if len(squares) != 4:
@@ -51,76 +51,105 @@ def sort_squares_corners(squares):
     cX = np.mean([c[0] for c in centers])
     cY = np.mean([c[1] for c in centers])
 
-    lt, lb, rt, rb = [], [], [], []
+    lt, rt, rb, lb = [], [], [], []  # 注意顺序变化
 
     for cx, cy, x, y, w, h in centers:
         if cx < cX and cy < cY:
             lt.append((x, y, w, h))
-        elif cx < cX and cy >= cY:
-            lb.append((x, y, w, h))
         elif cx >= cX and cy < cY:
             rt.append((x, y, w, h))
         elif cx >= cX and cy >= cY:
             rb.append((x, y, w, h))
+        elif cx < cX and cy >= cY:
+            lb.append((x, y, w, h))
 
+    # 对每个象限按y坐标进一步排序
     lt = sorted(lt, key=lambda r: r[1])[:1]
-    lb = sorted(lb, key=lambda r: r[1], reverse=True)[:1]
     rt = sorted(rt, key=lambda r: r[1])[:1]
     rb = sorted(rb, key=lambda r: r[1], reverse=True)[:1]
+    lb = sorted(lb, key=lambda r: r[1], reverse=True)[:1]
 
-    return lt + lb + rt + rb
+    return lt + rt + rb + lb
 
 
 def detect_black_shapes_on_yellow(input_data, prev_squares=None, jump_threshold=10, area_diff_ratio=0.5):
     """
-    input_data: str 或 ndarray
-    prev_squares: 上一帧四个方块，用于跳动过滤
-    jump_threshold: 跳动阈值（像素）
-    area_threshold: 面积差异阈值比例，如果相差超过这个比例则不输出坐标
-    """
-    rectangles = []
+    检测黄色区域内的黑色形状（方块）
 
+    input_data: str 或 ndarray
+        输入图片路径或 OpenCV 图像数组
+    prev_squares: 上一帧检测到的四个方块坐标，用于跳动过滤
+    jump_threshold: 跳动阈值（像素），上一帧坐标跳动超过该值则可能被过滤
+    area_diff_ratio: 面积差异阈值比例，如果当前方块与上一帧面积差异超过这个比例，则不输出该坐标
+    """
+    rectangles = []  # 用于存放检测到的黑色方块坐标
+
+    # 判断输入类型
     if isinstance(input_data, str):
+        # 输入为图片路径
         img = cv2.imread(input_data)
         if img is None:
             print("无法读取图片")
             return None, []
     elif isinstance(input_data, np.ndarray):
+        # 输入为图像数组
         img = input_data.copy()
     else:
         print("输入必须是图片路径或 ndarray")
         return None, []
 
+    # 将图像转换为 HSV 空间，便于颜色分割
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    lower_yellow = np.array([15, 180,160])
+
+    # 黄色阈值
+    lower_yellow = np.array([15, 180, 160])
     upper_yellow = np.array([35, 255, 255])
+
+    # 根据黄色阈值生成二值掩膜
     yellow_mask = cv2.inRange(hsv, lower_yellow, upper_yellow)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5,5))
+
+    # 使用矩形核进行闭运算，去掉小孔和噪点
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     yellow_mask = cv2.morphologyEx(yellow_mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+
+    # 找到黄色区域轮廓
     contours, _ = cv2.findContours(yellow_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         print("未检测到黄色方块")
         return img, []
 
+    # 取面积最大的黄色轮廓作为目标区域
     yellow_contour = max(contours, key=cv2.contourArea)
     x, y, w, h = cv2.boundingRect(yellow_contour)
-    yellow_roi = img[y:y+h, x:x+w]
+    yellow_roi = img[y:y + h, x:x + w]  # 提取黄色区域
 
+    # 将黄色区域转换为 HSV 空间，准备检测黑色
     hsv_roi = cv2.cvtColor(yellow_roi, cv2.COLOR_BGR2HSV)
-    lower_black = np.array([10,10,10])
-    upper_black = np.array([35,155,110])
+
+    # 黑色阈值
+    lower_black = np.array([10, 10, 10])
+    upper_black = np.array([35, 155, 110])
+
+    # 根据黑色阈值生成掩膜
     black_mask = cv2.inRange(hsv_roi, lower_black, upper_black)
     black_mask = cv2.morphologyEx(black_mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+
+    # 找到黑色区域轮廓
     contours, _ = cv2.findContours(black_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
+    # 遍历每个轮廓
     for cnt in contours:
         area = cv2.contourArea(cnt)
         if area < 50:
+            # 面积太小，可能是噪点，忽略
             continue
+        # 多边形逼近轮廓
         epsilon = 0.01 * cv2.arcLength(cnt, True)
         approx = cv2.approxPolyDP(cnt, epsilon, True)
         if len(approx) >= 3:
+            # 外接矩形
             rx, ry, rw, rh = cv2.boundingRect(approx)
+            # 将相对黄色 ROI 的坐标转换为原图坐标
             rectangles.append((rx + x, ry + y, rw, rh))
 
     # 筛选近似正方形
