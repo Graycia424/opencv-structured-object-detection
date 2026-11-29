@@ -1,4 +1,3 @@
-
 # HSV Calibration Tools
 
 *Interactive HSV Threshold Selection for Vision Pipelines*
@@ -30,7 +29,7 @@ The module is intentionally lightweight and decoupled, focusing purely on **para
 
 ### 2. Estimating HSV Picker (Tolerance Mode)
 
-* Multi-point sampling with **adaptive tolerance expansion**
+* Multi-point sampling with **fixed per-channel tolerance**
 * Default tolerance:
 
   * Hue ±10
@@ -59,26 +58,29 @@ Demonstrates how calibrated HSV ranges can be directly applied to:
 ## Installation
 
 ```bash
-pip install opencv-python numpy
+python -m pip install -e ".[gui]"
 ```
 
 ---
 
 ## Usage
 
-### Exact Mode
+Run these commands from the repository root after installing the GUI dependencies.
 
-```python
-from 1_hsv_calibration.hsv_exact import hsv_mask_exact_tool
-lower_hsv, upper_hsv = hsv_mask_exact_tool("img1.png")
+```bash
+python 1_hsv_calibration/hsv_exact.py --hsv outputs/exact-hsv.json
+python 1_hsv_calibration/hsv_estimate.py --hsv outputs/estimated-hsv.json
+python 1_hsv_calibration/split.py --hsv outputs/estimated-hsv.json
 ```
 
-### Estimating Mode
+Both pickers default to [the bundled image](assets/img1.png). Click several
+target pixels to preview the mask. Press **R** to reset the selection, or
+**Esc** to finish and save the selected bounds. Use `--input` to select a
+different image. Without `--hsv` the picker prints the bounds to the terminal.
 
-```python
-from 1_hsv_calibration.hsv_estimate import hsv_mask_estimating_tool
-lower_hsv, upper_hsv = hsv_mask_estimating_tool("img1.png")
-```
+The last command writes `outputs/hsv-mask.png` and accepts `--output` to change
+the destination. It can run with the headless dependencies. The same preset can
+be passed to the video detector with `--hsv outputs/estimated-hsv.json`.
 
 ---
 
@@ -87,7 +89,7 @@ lower_hsv, upper_hsv = hsv_mask_estimating_tool("img1.png")
 | Mode       | Tolerance | Strength   | Recommended Scenario  |
 | ---------- | --------- | ---------- | --------------------- |
 | Exact      | None      | Precision  | Controlled lighting   |
-| Estimating | Adaptive  | Robustness | Real-world conditions |
+| Estimating | Fixed     | Robustness | Real-world conditions |
 
 ---
 
@@ -172,10 +174,17 @@ Pose Estimation / Tracking
 
 ## 使用说明
 
-```python
-from 1_hsv_calibration.hsv_estimate import hsv_mask_estimating_tool
-lower_hsv, upper_hsv = hsv_mask_estimating_tool("img1.png")
+在仓库根目录安装 GUI 版依赖后运行以下命令。
+
+```bash
+python 1_hsv_calibration/hsv_exact.py --hsv outputs/exact-hsv.json
+python 1_hsv_calibration/hsv_estimate.py --hsv outputs/estimated-hsv.json
+python 1_hsv_calibration/split.py --hsv outputs/estimated-hsv.json
 ```
+
+两个工具默认使用[仓库示例图像](assets/img1.png)。点击多个目标像素可预览掩膜，按 **R** 清空采样，按 **Esc** 结束并保存。通过 `--input` 指定其他图像。省略 `--hsv` 时，工具只在终端输出阈值。
+
+最后一条命令生成 `outputs/hsv-mask.png`，也可以用 `--output` 指定保存路径。该步骤支持无界面运行。视频检测可通过 `--hsv outputs/estimated-hsv.json` 使用同一组阈值。
 
 ---
 

@@ -1,0 +1,37 @@
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opencv-structured-object-detection"
+version = "0.1.0"
+description = "Classical OpenCV demos for color-based detection and planar pose estimation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=1.23,<3"]
+
+[project.optional-dependencies]
+gui = ["opencv-python>=4.9,<5"]
+headless = ["opencv-python-headless>=4.9,<5"]
+test = ["ruff>=0.11,<1"]
+
+[project.scripts]
+structured-vision = "structured_vision.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Graycia424/opencv-structured-object-detection"
+
+[tool.setuptools]
+packages = ["structured_vision"]
+
+[tool.setuptools.package-data]
+structured_vision = ["profiles/*.json"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

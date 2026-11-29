@@ -150,7 +150,7 @@ cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
 ### v2 — Polygon Approximation + Horizontal Rectangle
 
 ```python
-epsilon = 0.03 * cv2.arcLength(cnt, True)
+epsilon = 0.01 * cv2.arcLength(cnt, True)
 approx = cv2.approxPolyDP(cnt, epsilon, True)
 x, y, w, h = cv2.boundingRect(approx)
 cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
@@ -193,25 +193,27 @@ This module works purely on single-frame information and can be used both for im
 
 ## Generalization Notes
 
-* Target color is configured via upstream HSV calibration module
+* The still-image examples use a blue HSV range. For a custom HSV preset, use the [video detector](../3_application_video/README.md)
 * Geometric rules can be flexibly adjusted for different targets
 * Core logic is independent of arrow or any specific semantic
 
 ---
 
-## Module Usage Example
+## Run the three variants
 
-```python
-from v3_spin import detect_blue_light_arrow
+From the repository root, install either the desktop or headless dependencies.
+All three scripts use [the same image](assets/img2.png) by default.
 
-mask, result_img, results = detect_blue_light_arrow("img2.png")
+```bash
+python 2_structured_detection/v1_horizon.py
+python 2_structured_detection/v2_polygon.py
+python 2_structured_detection/v3_spin.py
 ```
 
-**Output explanation:**
-
-* `mask`: binary mask of target color regions
-* `result_img`: annotated detection image
-* `results`: geometric information of detected targets
+The scripts write `outputs/arrow-v1.png`, `outputs/arrow-v2.png`, and
+`outputs/arrow-v3.png`, respectively. Use `--input PATH` for another image and
+`--output PATH` to change the destination. The underlying callable functions
+return the binary mask, annotated image, and box geometry.
 
 ---
 
@@ -390,7 +392,7 @@ cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
 ### v2 — 多边形近似 + 水平矩形
 
 ```python
-epsilon = 0.03 * cv2.arcLength(cnt, True)
+epsilon = 0.01 * cv2.arcLength(cnt, True)
 approx = cv2.approxPolyDP(cnt, epsilon, True)
 x, y, w, h = cv2.boundingRect(approx)
 cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
@@ -433,25 +435,23 @@ PnP 位姿估计
 
 ## 泛化说明
 
-* 目标颜色由上游 HSV 标定模块配置
+* 单帧示例默认检测蓝色。如需应用自定义 HSV 参数，可使用[视频检测入口](../3_application_video/README.md)
 * 几何规则可灵活调整以适应不同目标
 * 核心逻辑不依赖箭头或特定语义
 
 ---
 
-## 模块调用示例
+## 运行三个版本
 
-```python
-from v3_spin import detect_blue_light_arrow
+在仓库根目录安装桌面版或无界面版依赖后运行以下命令。三个脚本默认使用[同一张示例图像](assets/img2.png)。
 
-mask, result_img, results = detect_blue_light_arrow("img2.png")
+```bash
+python 2_structured_detection/v1_horizon.py
+python 2_structured_detection/v2_polygon.py
+python 2_structured_detection/v3_spin.py
 ```
 
-**输出说明：**
-
-* `mask`：目标颜色二值掩膜
-* `result_img`：标注检测结果的图像
-* `results`：检测到的目标几何信息
+输出分别为 `outputs/arrow-v1.png`、`outputs/arrow-v2.png` 和 `outputs/arrow-v3.png`。用 `--input PATH` 指定其他图像，用 `--output PATH` 指定保存位置。脚本中的检测函数返回二值掩膜、标注图像和检测框几何信息。
 
 ---
 

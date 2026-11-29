@@ -1,33 +1,53 @@
-import os
-from datetime import datetime
-from moviepy.video.io.VideoFileClip import VideoFileClip
-from moviepy.video.io.ffmpeg_tools import ffmpeg_extract_subclip
+"""Create a compact GIF preview from an annotated video using FFmpeg."""
 
-# 用户参数
-input_video = "output_result.mp4"
-start_time = 1
-end_time = 10
-fps = 10
-temp_clip = "temp_subclip.mp4"
+import argparse
+import shutil
+import subprocess
+from pathlib import Path
 
-# 截取视频
-ffmpeg_extract_subclip(input_video, start_time, end_time, temp_clip)
 
-# 读取截取后的视频
-clip = VideoFileClip(temp_clip)
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, help="input video")
+    parser.add_argument("output", type=Path, help="output GIF")
+    parser.add_argument("--start", type=float, default=0, help="start time in seconds")
+    parser.add_argument("--duration", type=float, default=4, help="duration in seconds")
+    args = parser.parse_args()
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        parser.error("FFmpeg must be installed and on PATH.")
+    if not args.input.is_file() or args.output.suffix.lower() != ".gif":
+        parser.error("Provide an existing video and an output path ending in .gif.")
+    if args.start < 0 or args.duration <= 0:
+        parser.error("--start must be nonnegative and --duration must be positive.")
 
-# 自动生成输出 GIF 文件名：原名 + 时间戳
-base_name = os.path.splitext(os.path.basename(input_video))[0]
-timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-output_gif = f"{base_name}_{timestamp}.gif"
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    filters = (
+        "fps=9,scale=480:-1:flags=lanczos,split[image][colors];"
+        "[colors]palettegen=max_colors=96[palette];[image][palette]paletteuse"
+    )
+    return subprocess.run(
+        [
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-n",
+            "-ss",
+            str(args.start),
+            "-t",
+            str(args.duration),
+            "-i",
+            str(args.input),
+            "-vf",
+            filters,
+            "-loop",
+            "0",
+            str(args.output),
+        ],
+        check=False,
+    ).returncode
 
-# 输出 GIF
-clip.write_gif(output_gif, fps=fps)
-print(f"GIF 已生成: {output_gif}")
 
-# 关闭资源
-clip.close()
-
-# 删除临时文件
-if os.path.exists(temp_clip):
-    os.remove(temp_clip)
+if __name__ == "__main__":
+    raise SystemExit(main())

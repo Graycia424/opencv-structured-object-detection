@@ -1,0 +1,132 @@
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_demo:
+        description: Publish the demo release from main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[headless,test]"
+      - name: Lint and format
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+  samples:
+    name: Run bundled video demos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[headless]"
+      - name: Render demos
+        shell: bash
+        run: |
+          python -m structured_vision arrow --snapshot outputs/arrow.png
+          python -m structured_vision pose --snapshot outputs/pose.png
+          python -m structured_vision pose --target squares --output outputs/squares.mp4 --snapshot outputs/squares.png
+      - name: Export browser-playable video
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          for demo in arrow pose squares; do
+            ffmpeg -hide_banner -loglevel error -nostdin -i "outputs/$demo.mp4" \
+              -an -c:v libx264 -crf 23 -preset fast -pix_fmt yuv420p \
+              -movflags +faststart "outputs/$demo.web.mp4"
+            mv "outputs/$demo.web.mp4" "outputs/$demo.mp4"
+          done
+          python tests/check_samples.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: demo-preview
+          path: outputs/preview.jpg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: demo-media
+          path: outputs/
+          if-no-files-found: error
+
+  release:
+    name: Publish demo media
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_demo)
+    needs: [test, samples]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: demo-media
+          path: outputs
+      - name: Archive original visualizations
+        if: github.ref_name == 'v0.1.0' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          original=30d9dbc34d290782b17add8a395c062253941298
+          git fetch --depth=1 origin "$original"
+          git archive --format=zip -o outputs/previous-demo-media.zip "$original" -- \
+            1_hsv_calibration/assets/1estimate_20251012_181657.gif \
+            1_hsv_calibration/assets/1exact_20251012_181909.gif \
+            3_application_video/T3_20251013_160349.gif \
+            3_application_video/output_arrow_detect_v3_20251013_173108.mp4 \
+            4_pose_estimation_pnp/assets/output_result.mp4 \
+            4_pose_estimation_pnp/assets/output_result_20251016_130043.gif \
+            4_pose_estimation_pnp/other_vision/detect_quad_from_hex_combo/results/output_result_20251218_213723.mp4
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.0' }}
+        run: |
+          gh release create "$RELEASE_TAG" outputs/* --target "$GITHUB_SHA" \
+            --title "$RELEASE_TAG" --notes "更新完善项目"
