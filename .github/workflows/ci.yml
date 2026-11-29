@@ -105,6 +105,48 @@ jobs:
           path: outputs/
           if-no-files-found: error
 
+      - name: Render the v3 tutorial illustration
+        run: python 2_structured_detection/v3_spin.py --output "${{ runner.temp }}/tutorial-v3.png"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: v3-tutorial-illustration
+          path: ${{ runner.temp }}/tutorial-v3.png
+          if-no-files-found: error
+      - name: Check for an existing release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          release_tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            release_tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          fi
+          encoded_tag=$(jq -rn --arg tag "$release_tag" '$tag | @uri')
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
+          case "$status" in
+            200)
+              echo "Release $release_tag already exists. Skipping publication."
+              exists=true
+              ;;
+            404) exists=false ;;
+            *)
+              echo "Could not check release $release_tag (HTTP $status)." >&2
+              exit 1
+              ;;
+          esac
+          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+      - name: Verify existing release is skipped
+        env:
+          RELEASE_EXISTS: ${{ steps.release.outputs.exists }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          test "$RELEASE_EXISTS" = true
+          test "$RELEASE_TAG" = v0.1.1
+
   release:
     name: Publish demo media
     if: >-
@@ -118,12 +160,40 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Check for an existing release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          release_tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            release_tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          fi
+          encoded_tag=$(jq -rn --arg tag "$release_tag" '$tag | @uri')
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
+          case "$status" in
+            200)
+              echo "Release $release_tag already exists. Skipping publication."
+              exists=true
+              ;;
+            404) exists=false ;;
+            *)
+              echo "Could not check release $release_tag (HTTP $status)." >&2
+              exit 1
+              ;;
+          esac
+          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: steps.release.outputs.exists == 'false'
         with:
           name: demo-media
           path: outputs
       - name: Archive original visualizations
-        if: github.ref_name == 'v0.1.0'
+        if: steps.release.outputs.exists == 'false' && github.ref_name == 'v0.1.0'
         shell: bash
         run: |
           original=30d9dbc34d290782b17add8a395c062253941298
@@ -137,13 +207,20 @@ jobs:
             4_pose_estimation_pnp/assets/output_result_20251016_130043.gif \
             4_pose_estimation_pnp/other_vision/detect_quad_from_hex_combo/results/output_result_20251218_213723.mp4
       - name: Publish GitHub release
+        if: steps.release.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         shell: bash
         run: |
-          release_tag="$GITHUB_REF_NAME"
-          if [ "$GITHUB_REF_TYPE" != tag ]; then
-            release_tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if result=$(gh release create "$RELEASE_TAG" outputs/* --target "$GITHUB_SHA" \
+              --title "$RELEASE_TAG" --notes "更新完善项目" 2>&1); then
+            echo "$result"
+          elif [[ "$result" == *"a release with the same tag name already exists: $RELEASE_TAG"* ||
+                  "$result" == *"Release.tag_name already exists"* ]] &&
+               gh release view "$RELEASE_TAG" --json tagName > /dev/null; then
+            echo "Release $RELEASE_TAG already exists. Skipping publication."
+          else
+            echo "$result" >&2
+            exit 1
           fi
-          gh release create "$release_tag" outputs/* --target "$GITHUB_SHA" \
-            --title "$release_tag" --notes "更新完善项目"
