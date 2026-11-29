@@ -8,6 +8,8 @@ Two CPU-based computer vision demos for structured targets in monocular video. D
 
 [Blue light detection (MP4)](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/arrow.mp4) · [Composite-marker pose (MP4)](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/pose.mp4) · [Four-square pose (MP4)](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/squares.mp4)
 
+Both pose modes use the same footage of a composite marker and produce identical coordinate axes on this clip.
+
 ## Quickstart
 
 Use Python 3.10 or newer. From the repository root, run these commands in a virtual environment.
@@ -63,6 +65,8 @@ python -m unittest discover -s tests -v
 本项目提供两个使用 OpenCV 的单目视觉示例，可在 CPU 上运行。视频检测使用 HSV 分割和旋转矩形框选蓝色灯条。位姿估计根据平面标记的四个点求解并绘制三维坐标轴。
 
 [蓝色灯条检测视频](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/arrow.mp4) · [复合标记位姿视频](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/pose.mp4) · [四方块位姿视频](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/squares.mp4)
+
+两种位姿模式使用同一段复合标记实拍视频，在这段样片上得到相同的坐标轴结果。
 
 ### 快速开始
 
