@@ -52,7 +52,7 @@ On the 30 FPS pose clip, the largest change in estimated orientation between con
 
 ## Development
 
-After installing the headless and test extras from the quickstart, run the same checks used in CI.
+After installing the headless and test extras from the quickstart, run the same checks used in CI. The [additional T0 clip](test/T0/run.mp4) has 1,357 frames at 1920 × 1080 and 20 FPS. The bundled sample results above use the two inputs listed in Quickstart.
 
 ```bash
 ruff check .
@@ -89,7 +89,7 @@ python -m structured_vision pose
 | [3 · 视频检测](3_application_video/README.md) | 逐帧检测并导出带标注的视频。 |
 | [4 · 位姿估计](4_pose_estimation_pnp/README.md) | 比较复合标记与四方块标记，配置相机参数并检查重投影。 |
 
-自带视频的检测帧数和处理耗时见 [Bundled sample results](#bundled-sample-results)。开发检查与测试命令见 [Development](#development)。
+自带视频的检测帧数和处理耗时见 [Bundled sample results](#bundled-sample-results)。开发检查与测试命令见 [Development](#development)。另附一段 [T0 视频](test/T0/run.mp4)，共 1,357 帧，1920 × 1080、20 FPS。上表的检测结果使用英文 Quickstart列出的两段自带样片。
 
 ## License / 许可证
 

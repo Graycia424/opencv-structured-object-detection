@@ -53,6 +53,12 @@ Demonstrates how calibrated HSV ranges can be directly applied to:
 * Color-based region extraction
 * Result persistence for debugging and evaluation
 
+Two color extractions from the [same input](assets/img1.png) show how much of the pink surface each mask retains.
+
+| Dark gaps along the surface edges | More of the pink surface retained |
+| --- | --- |
+| ![Pink surface with dark gaps](assets/img1_out_20251011_013256.png) | ![More continuous pink surface](assets/img1_out_20251011_013754.png) |
+
 ---
 
 ## Installation
@@ -169,6 +175,12 @@ Pose Estimation / Tracking
 * 二值掩膜生成
 * 颜色区域提取
 * 中间结果保存与验证
+
+下面两张图取自[同一张原图](assets/img1.png)，可以对照粉色区域的保留范围。
+
+| 表面边缘有黑色缺口 | 粉色表面保留得更完整 |
+| --- | --- |
+| ![边缘带缺口的粉色区域](assets/img1_out_20251011_013256.png) | ![更连续的粉色区域](assets/img1_out_20251011_013754.png) |
 
 ---
 
