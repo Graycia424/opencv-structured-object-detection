@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -47,6 +48,12 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _display_path(path: Path) -> str:
+    """Keep redirected output readable on terminals with legacy encodings."""
+    encoding = sys.stdout.encoding or "utf-8"
+    return str(path).encode(encoding, errors="backslashreplace").decode(encoding)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -84,10 +91,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"Processing: {stats.milliseconds_per_frame:.2f} ms/frame | "
         f"{stats.processing_fps:.1f} FPS"
     )
-    print(f"Saved: {args.output}")
+    print(f"Saved: {_display_path(args.output)}")
     if args.snapshot is not None:
         if stats.detections:
-            print(f"Snapshot: {args.snapshot}")
+            print(f"Snapshot: {_display_path(args.snapshot)}")
         else:
-            print(f"No detections, no snapshot written to {args.snapshot}.")
+            print(
+                f"No detections, no snapshot written to {_display_path(args.snapshot)}."
+            )
     return 0

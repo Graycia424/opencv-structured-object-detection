@@ -1,5 +1,5 @@
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -52,17 +52,21 @@ class VideoTests(TestCase):
             finally:
                 writer.release()
 
-            result = main(
-                [
-                    "arrow",
-                    "--input",
-                    str(source),
-                    "--output",
-                    str(output),
-                    "--snapshot",
-                    str(snapshot),
-                ]
-            )
+            with TextIOWrapper(BytesIO(), encoding="ascii") as stream:
+                with redirect_stdout(stream):
+                    result = main(
+                        [
+                            "arrow",
+                            "--input",
+                            str(source),
+                            "--output",
+                            str(output),
+                            "--snapshot",
+                            str(snapshot),
+                        ]
+                    )
+                stream.flush()
+                self.assertIn(b"Snapshot:", stream.buffer.getvalue())
             self.assertEqual(result, 0)
             self.assertEqual(read_image(snapshot).shape, (120, 160, 3))
             capture = cv2.VideoCapture(str(output))

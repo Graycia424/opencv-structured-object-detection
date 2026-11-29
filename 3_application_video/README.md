@@ -4,7 +4,7 @@
 
 Run the rotated-box detector from [stage 2](../2_structured_detection/README.md) across the frames of a video. The detector thresholds bright blue pixels in HSV, closes gaps in the mask, filters small contours and fits a minimum-area rectangle around each accepted contour. Green lines trace the contours and amber boxes show the fitted rectangles.
 
-![First detected frame with green contours and amber rotated boxes](https://github.com/Graycia424/opencv-structured-object-detection/releases/download/v0.1.1/arrow.png)
+![First detected frame with green contours and amber rotated boxes](../docs/arrow.png)
 
 ## Run the demo
 
