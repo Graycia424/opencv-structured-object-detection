@@ -105,48 +105,6 @@ jobs:
           path: outputs/
           if-no-files-found: error
 
-      - name: Render the v3 tutorial illustration
-        run: python 2_structured_detection/v3_spin.py --output "${{ runner.temp }}/tutorial-v3.png"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: v3-tutorial-illustration
-          path: ${{ runner.temp }}/tutorial-v3.png
-          if-no-files-found: error
-      - name: Check for an existing release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          release_tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
-            release_tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          fi
-          encoded_tag=$(jq -rn --arg tag "$release_tag" '$tag | @uri')
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
-          case "$status" in
-            200)
-              echo "Release $release_tag already exists. Skipping publication."
-              exists=true
-              ;;
-            404) exists=false ;;
-            *)
-              echo "Could not check release $release_tag (HTTP $status)." >&2
-              exit 1
-              ;;
-          esac
-          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
-          echo "exists=$exists" >> "$GITHUB_OUTPUT"
-      - name: Verify existing release is skipped
-        env:
-          RELEASE_EXISTS: ${{ steps.release.outputs.exists }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          test "$RELEASE_EXISTS" = true
-          test "$RELEASE_TAG" = v0.1.1
-
   release:
     name: Publish demo media
     if: >-

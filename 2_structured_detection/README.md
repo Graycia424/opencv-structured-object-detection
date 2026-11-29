@@ -159,8 +159,9 @@ cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
 
 ```python
 rect = cv2.minAreaRect(cnt)
-box = cv2.boxPoints(rect).astype(int)
-cv2.drawContours(result_img, [box], 0, (0, 0, 255), 2)
+box = cv2.boxPoints(rect).astype(np.int32)
+cv2.drawContours(result_img, [cnt], 0, (65, 215, 140), 2, cv2.LINE_AA)
+cv2.polylines(result_img, [box], True, (45, 175, 255), 2, cv2.LINE_AA)
 ```
 
 ---
@@ -392,8 +393,9 @@ cv2.rectangle(result_img, (x, y), (x + w, y + h), (0, 0, 255), 2)
 
 ```python
 rect = cv2.minAreaRect(cnt)
-box = cv2.boxPoints(rect).astype(int)
-cv2.drawContours(result_img, [box], 0, (0, 0, 255), 2)
+box = cv2.boxPoints(rect).astype(np.int32)
+cv2.drawContours(result_img, [cnt], 0, (65, 215, 140), 2, cv2.LINE_AA)
+cv2.polylines(result_img, [box], True, (45, 175, 255), 2, cv2.LINE_AA)
 ```
 
 ---
