@@ -85,4 +85,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{stats.processing_fps:.1f} FPS"
     )
     print(f"Saved: {args.output}")
+    if args.snapshot is not None:
+        if stats.detections:
+            print(f"Snapshot: {args.snapshot}")
+        else:
+            print(f"No detections, no snapshot written to {args.snapshot}.")
     return 0

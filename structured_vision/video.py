@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import cv2
@@ -40,6 +42,14 @@ def _preview_frame(frame: np.ndarray, fps: float) -> bool:
     return key not in (27, ord("q"))
 
 
+def _stage_output(stack: ExitStack, destination: Path) -> Path:
+    if destination.is_dir():
+        raise IsADirectoryError(f"Output path is a directory: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    directory = stack.enter_context(TemporaryDirectory(dir=destination.parent))
+    return Path(directory) / destination.name
+
+
 def process_video(
     source: Path | int,
     output: Path,
@@ -59,6 +69,24 @@ def process_video(
     if len(paths) != len(set(paths)):
         raise ValueError("Input, output, and snapshot paths must be distinct.")
 
+    with ExitStack() as files:
+        # Stage each export on its destination filesystem for atomic replacement.
+        video_path = _stage_output(files, output)
+        image_path = _stage_output(files, snapshot) if snapshot is not None else None
+        stats = _render_video(source, video_path, process_frame, preview, image_path)
+        video_path.replace(output)
+        if snapshot is not None and image_path is not None and stats.detections:
+            image_path.replace(snapshot)
+        return stats
+
+
+def _render_video(
+    source: Path | int,
+    output: Path,
+    process_frame: FrameProcessor,
+    preview: bool,
+    snapshot: Path | None,
+) -> VideoStats:
     capture = cv2.VideoCapture(str(source) if isinstance(source, Path) else source)
     writer = None
     frames = detections = 0
@@ -76,7 +104,6 @@ def process_video(
                 break
             if writer is None:
                 height, width = frame.shape[:2]
-                output.parent.mkdir(parents=True, exist_ok=True)
                 writer = cv2.VideoWriter(
                     str(output), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)
                 )

@@ -2,9 +2,9 @@
 
 [中文说明](#中文说明)
 
-Run the rotated-box detector from [stage 2](../2_structured_detection/README.md) across the frames of a video. The detector thresholds bright blue pixels in HSV, closes gaps in the mask, filters small contours and fits a minimum-area rectangle around each accepted contour. Green lines show the contours and red boxes show the fitted rectangles.
+Run the rotated-box detector from [stage 2](../2_structured_detection/README.md) across the frames of a video. The detector thresholds bright blue pixels in HSV, closes gaps in the mask, filters small contours and fits a minimum-area rectangle around each accepted contour. Green lines trace the contours and amber boxes show the fitted rectangles.
 
-![Example frame with green contours and red rotated boxes](arrow_detect_v3_20251013_172823.png)
+![First detected frame with green contours and amber rotated boxes](https://github.com/Graycia424/opencv-structured-object-detection/releases/download/v0.1.1/arrow.png)
 
 ## Run the demo
 
@@ -24,7 +24,7 @@ With the desktop installation, add `--preview` for a window or use `--camera 0 -
 
 ## 中文说明
 
-本模块将[第二阶段](../2_structured_detection/README.md)的旋转框检测应用到视频帧。程序先通过 HSV 阈值提取高亮蓝色区域，再通过形态学闭操作填补小间隙，过滤面积过小的轮廓，并对保留的轮廓拟合最小面积旋转矩形。示例图中绿色是轮廓，红色是旋转框。
+本模块将[第二阶段](../2_structured_detection/README.md)的旋转框检测应用到视频帧。程序先通过 HSV 阈值提取高亮蓝色区域，再通过形态学闭操作填补小间隙，过滤面积过小的轮廓，并对保留的轮廓拟合最小面积旋转矩形。示例图中绿色线条沿着轮廓，橙黄色矩形表示拟合的旋转框。
 
 在仓库根目录按[快速开始](../README.md#快速开始)安装依赖，运行以下命令处理自带的 640 × 480 视频，并保存第一张检测成功的结果图。
 

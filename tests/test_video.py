@@ -1,6 +1,9 @@
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
@@ -73,3 +76,48 @@ class VideoTests(TestCase):
         source = Path("example.mp4")
         with self.assertRaisesRegex(ValueError, "distinct"):
             process_video(source, source, lambda frame: (frame, False))
+
+    def test_processing_error_preserves_previous_video_and_snapshot(self) -> None:
+        frame = np.zeros((48, 64, 3), dtype=np.uint8)
+        processor = Mock(side_effect=[(frame, True), RuntimeError("frame failed")])
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            output, snapshot = root / "result.mp4", root / "result.png"
+            output.write_bytes(b"previous video")
+            snapshot.write_bytes(b"previous snapshot")
+            with patch("structured_vision.video.cv2.VideoCapture") as open_capture:
+                capture = open_capture.return_value
+                capture.get.return_value = 25
+                capture.read.side_effect = [(True, frame), (True, frame)]
+                with self.assertRaisesRegex(RuntimeError, "frame failed"):
+                    process_video(0, output, processor, snapshot=snapshot)
+                capture.release.assert_called_once()
+            self.assertEqual(output.read_bytes(), b"previous video")
+            self.assertEqual(snapshot.read_bytes(), b"previous snapshot")
+            self.assertEqual(set(root.iterdir()), {output, snapshot})
+
+    def test_zero_detections_reports_skipped_snapshot(self) -> None:
+        frame = np.zeros((48, 64, 3), dtype=np.uint8)
+        with TemporaryDirectory() as scratch:
+            output = Path(scratch) / "result.mp4"
+            snapshot = Path(scratch) / "result.png"
+            snapshot.write_bytes(b"previous snapshot")
+            with patch("structured_vision.video.cv2.VideoCapture") as open_capture:
+                capture = open_capture.return_value
+                capture.get.return_value = 25
+                capture.read.side_effect = [(True, frame), (False, None)]
+                with redirect_stdout(StringIO()) as messages:
+                    main(
+                        [
+                            "arrow",
+                            "--camera",
+                            "0",
+                            "--output",
+                            str(output),
+                            "--snapshot",
+                            str(snapshot),
+                        ]
+                    )
+            self.assertIn("no snapshot written", messages.getvalue())
+            self.assertEqual(snapshot.read_bytes(), b"previous snapshot")
+            self.assertGreater(output.stat().st_size, 0)

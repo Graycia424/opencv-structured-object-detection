@@ -5,6 +5,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from structured_vision.cli import PROFILES
+from structured_vision.markers import Target
+from structured_vision.pose import PoseTracker, load_calibration
+
 SAMPLES = {
     "arrow": ("Rotated boxes", Path("3_application_video/video.mp4")),
     "pose": ("Composite marker", Path("4_pose_estimation_pnp/assets/stone.mp4")),
@@ -13,6 +17,49 @@ SAMPLES = {
 TILE_WIDTH = 342
 TILE_HEIGHT = 214
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+
+
+def check_pose_motion(source: Path, target: Target, info: tuple[int, int, int]) -> None:
+    """Check continuity on the bundled 30 FPS clip with its nominal profile."""
+    count, width, height = info
+    calibration = load_calibration(PROFILES / f"{target}.json")
+    tracker = PoseTracker(calibration, target)
+    camera = calibration.intrinsics_for((width, height))
+    axes = np.vstack([np.zeros(3), np.eye(3) * calibration.axis_length])
+    previous_rotation = previous_axes = None
+    peak_angle = peak_motion = 0.0
+    reader = cv2.VideoCapture(str(source))
+    try:
+        for number in range(1, count + 1):
+            ok, frame = reader.read()
+            if not ok:
+                raise ValueError(f"{target}: unreadable source frame {number}")
+            _, pose = tracker.estimate(frame)
+            if pose is None:
+                raise ValueError(f"{target}: missing pose at frame {number}")
+            rotation, _ = cv2.Rodrigues(pose.rotation)
+            projected, _ = cv2.projectPoints(
+                axes, pose.rotation, pose.translation, camera, calibration.distortion
+            )
+            endpoints = projected[1:, 0] - projected[0, 0]
+            if previous_rotation is not None and previous_axes is not None:
+                relative, _ = cv2.Rodrigues(rotation @ previous_rotation.T)
+                angle = float(np.degrees(np.linalg.norm(relative)))
+                motion = float(np.linalg.norm(endpoints - previous_axes, axis=1).max())
+                # Measured maxima are 0.83 degrees and 1.07 px on this fixed clip.
+                if not (angle <= 3.0 and motion <= 3.0):
+                    raise ValueError(
+                        f"{target} at frames {number - 1}-{number}: "
+                        f"{angle:.2f} degrees, {motion:.2f} px"
+                    )
+                peak_angle = max(peak_angle, angle)
+                peak_motion = max(peak_motion, motion)
+            previous_rotation, previous_axes = rotation, endpoints
+    finally:
+        reader.release()
+    print(
+        f"{target}: {count} poses, max step {peak_angle:.2f} deg / {peak_motion:.2f} px"
+    )
 
 
 def video_info(path: Path) -> tuple[int, int, int]:
@@ -84,16 +131,22 @@ def save_preview(rows: list[tuple[str, list[np.ndarray]]], destination: Path) ->
 
 def main() -> None:
     rows = []
+    sources = {source for _, source in SAMPLES.values()}
+    inputs = {source: video_info(source) for source in sources}
     for name, (label, source) in SAMPLES.items():
         output = Path("outputs") / f"{name}.mp4"
         snapshot = output.with_suffix(".png")
-        input_info = video_info(source)
+        input_info = inputs[source]
         output_info = video_info(output)
         if input_info != output_info:
             raise ValueError(f"{output}: expected {input_info}, found {output_info}")
         preview = cv2.imread(str(snapshot))
         if preview is None or preview.shape[:2] != (output_info[2], output_info[1]):
             raise ValueError(f"Missing or invalid detection snapshot: {snapshot}")
+        if name in ("pose", "squares"):
+            check_pose_motion(
+                source, "composite" if name == "pose" else "squares", input_info
+            )
         if name != "squares":
             rows.append((label, frames_for_review(output, preview, output_info[0])))
         print(f"{name}: {output_info[0]} frames at {output_info[1]} x {output_info[2]}")

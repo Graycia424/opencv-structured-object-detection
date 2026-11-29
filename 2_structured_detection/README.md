@@ -93,8 +93,7 @@ Adjusting the approximation accuracy produces smoother contours.
 
 ### v3 — Minimum Area Rotated Rectangle (Min Area Rect)
 
-Generates a minimum-area rotated rectangle, accurately fitting arrow strips at any angle.
-This is the **highest-precision and most versatile** approach in the module.
+Fits a minimum-area rotated rectangle to each accepted contour. For a tilted strip, the rectangle follows its long edge and usually includes less background than an axis-aligned box.
 
 ![v3 Detection Result](assets/arrow_detect_v3_20251012_145841.png)
 
@@ -335,8 +334,7 @@ cv2.drawContours(result_img, [approx], -1, (0, 255, 0), 2)
 
 ### v3 — 最小旋转矩形（Min Area Rect）
 
-生成最小旋转矩形，可准确拟合任意角度的箭头灯条。
-这是模块中**精度最高、适用性最强**的策略。
+为每个通过筛选的轮廓拟合最小面积旋转矩形。对于倾斜的灯条，矩形可沿灯条长边排列，通常比水平框包含更少背景。
 
 ![v3 检测结果](assets/arrow_detect_v3_20251012_145841.png)
 
