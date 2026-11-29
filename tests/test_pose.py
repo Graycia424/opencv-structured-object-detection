@@ -1,5 +1,7 @@
+from dataclasses import replace
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -83,3 +85,41 @@ class PoseTests(TestCase):
         moved = np.roll(frame, 50, axis=1)
         _, detected = tracker.process_frame(moved)
         self.assertTrue(detected)
+
+    def test_rejects_alternate_planar_branch_when_marker_shape_is_continuous(
+        self,
+    ) -> None:
+        # Consecutive frames around the ambiguity in the bundled video.
+        skewed = replace(
+            self.calibration,
+            object_points=np.array(
+                [[-64, 64, 0], [64, 64, 0], [60, -60, 0], [-64, -64, 0]], dtype=float
+            ),
+        )
+        before = np.array(
+            [
+                [271.224921, 128.424668],
+                [490.584383, 134.356423],
+                [487.067839, 338.554913],
+                [281.026016, 346.235205],
+            ]
+        )
+        after = np.array(
+            [
+                [278.141740, 126.027810],
+                [497.967480, 131.981173],
+                [494.432567, 336.477006],
+                [288.147380, 344.708929],
+            ]
+        )
+        tracker = PoseTracker(skewed)
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        with patch(
+            "structured_vision.pose.detect_marker_quad",
+            side_effect=[before, after, after, None, after],
+        ):
+            self.assertIsNotNone(tracker.estimate(frame)[1])
+            self.assertIsNone(tracker.estimate(frame)[1])
+            self.assertIsNone(tracker.estimate(frame)[1])
+            self.assertEqual(tracker.estimate(frame), (None, None))
+            self.assertIsNotNone(tracker.estimate(frame)[1])

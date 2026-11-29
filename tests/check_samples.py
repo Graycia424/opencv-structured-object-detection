@@ -94,7 +94,8 @@ def main() -> None:
         preview = cv2.imread(str(snapshot))
         if preview is None or preview.shape[:2] != (output_info[2], output_info[1]):
             raise ValueError(f"Missing or invalid detection snapshot: {snapshot}")
-        rows.append((label, frames_for_review(output, preview, output_info[0])))
+        if name != "squares":
+            rows.append((label, frames_for_review(output, preview, output_info[0])))
         print(f"{name}: {output_info[0]} frames at {output_info[1]} x {output_info[2]}")
     save_preview(rows, Path("outputs/preview.jpg"))
 

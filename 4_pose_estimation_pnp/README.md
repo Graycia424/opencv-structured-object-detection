@@ -21,6 +21,10 @@ The annotated video is written to `outputs/pose.mp4`. The optional snapshot save
 | `composite` (default) | One solid square at the lower right in the reference view and three L-shaped marks. The solid square anchors the correspondence. | [composite.json](../structured_vision/profiles/composite.json) |
 | `squares` | Four square marks. The initial ordering is based on their positions in the image and maintained while tracking. A symmetric target leaves the initial orientation ambiguous by quarter turns. | [squares.json](../structured_vision/profiles/squares.json) |
 
+Both modes track the same four centers in the bundled clip and use the same nominal square model. The composite mode uses a distinctive corner to fix the orientation. When the observed marker shape changes little, the tracker rejects a distant rotation candidate and skips the axes if no continuous pose meets the reprojection limit.
+
+[Composite-marker video](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/pose.mp4) · [Square-marker video](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/squares.mp4)
+
 ### Use your own calibration
 
 ```bash
@@ -50,5 +54,7 @@ python -m structured_vision pose --snapshot outputs/pose.png
 ```
 
 默认模式 `composite` 使用参考视图右下方的实心方块作为定位点，其余三个标记呈 L 形。模式 `squares` 使用四个方块，首次匹配依据图像中的位置，并在持续检测期间维持该顺序。四个相同方块存在 90° 旋转对称，首次估计的朝向有相应歧义。
+
+自带视频的两种模式跟踪同一组标记中心，使用同一套近似的正方形模型。标记在画面中的形状变化很小时，跟踪器会拒绝相差过大的姿态候选。如果没有满足重投影误差上限的连续解，该帧不绘制坐标轴。
 
 自定义输入时，用 `--input` 指定视频，用 `--target composite` 或 `--target squares` 选择标记，用 `--calibration` 传入标定文件。配置包括标定分辨率 `image_size`、内参 `camera_matrix`、畸变系数 `distortion`、标记点坐标 `object_points` 和坐标轴长度 `axis_length`。请按参考视图左上、右上、右下、左下的顺序填写四个标记中心，并统一长度单位。示例内参为近似值。需要物理测量时，请使用实际相机和标记的标定结果。

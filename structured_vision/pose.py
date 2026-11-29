@@ -87,6 +87,7 @@ def solve_pose(
     *,
     previous: Pose | None = None,
     max_error: float = 8.0,
+    max_rotation_step: float | None = None,
 ) -> Pose | None:
     """Estimate a positive-depth planar pose and apply a pixel RMS error limit."""
     points = np.ascontiguousarray(image_points, dtype=np.float64)
@@ -125,22 +126,44 @@ def solve_pose(
 
     if not poses:
         return None
-    best = min(poses, key=lambda pose: pose.reprojection_error)
     if previous is None:
-        return best
+        return min(poses, key=lambda pose: pose.reprojection_error)
 
     prior_matrix, _ = cv2.Rodrigues(previous.rotation)
-    near_best = [
-        pose
+    distances = [
+        float(np.linalg.norm(cv2.Rodrigues(pose.rotation)[0] - prior_matrix))
         for pose in poses
-        if pose.reprojection_error <= best.reprojection_error + 0.5
     ]
+    candidates = list(zip(poses, distances))
+    if max_rotation_step is not None:
+        # Convert the angular limit to the Frobenius distance on rotation matrices.
+        limit = 2 * np.sqrt(2) * np.sin(np.deg2rad(max_rotation_step) / 2)
+        candidates = [
+            (pose, distance) for pose, distance in candidates if distance <= limit
+        ]
+        if not candidates:
+            return None
 
-    def rotation_distance(pose: Pose) -> float:
-        matrix, _ = cv2.Rodrigues(pose.rotation)
-        return float(np.linalg.norm(matrix - prior_matrix))
+    best_error = min(pose.reprojection_error for pose, _ in candidates)
+    near_best = [
+        (pose, distance)
+        for pose, distance in candidates
+        if pose.reprojection_error <= best_error + 0.5
+    ]
+    return min(near_best, key=lambda candidate: candidate[1])[0]
 
-    return min(near_best, key=rotation_distance)
+
+def _similar_quad_shape(points: np.ndarray, previous: np.ndarray) -> bool:
+    """Compare ordered quad shape after removing translation and uniform scale."""
+    current_shape = points - points.mean(axis=0)
+    old_shape = previous - previous.mean(axis=0)
+    current_scale = np.linalg.norm(current_shape)
+    old_scale = np.linalg.norm(old_shape)
+    if min(current_scale, old_scale) == 0:
+        return False
+    return bool(
+        np.linalg.norm(current_shape / current_scale - old_shape / old_scale) < 0.15
+    )
 
 
 class PoseTracker:
@@ -154,16 +177,24 @@ class PoseTracker:
 
     def estimate(self, frame: np.ndarray) -> tuple[np.ndarray | None, Pose | None]:
         points = detect_marker_quad(frame, self.target, self._previous_points)
+        if points is None:
+            self._previous_points = None
+            self._previous_pose = None
+            return None, None
         height, width = frame.shape[:2]
-        pose = (
-            solve_pose(
-                self.calibration, points, (width, height), previous=self._previous_pose
-            )
-            if points is not None
-            else None
+        similar_shape = self._previous_points is not None and _similar_quad_shape(
+            points, self._previous_points
         )
-        self._previous_points = points if pose is not None else None
-        self._previous_pose = pose
+        pose = solve_pose(
+            self.calibration,
+            points,
+            (width, height),
+            previous=self._previous_pose,
+            max_rotation_step=45 if similar_shape else None,
+        )
+        if pose is not None:
+            self._previous_points = points
+            self._previous_pose = pose
         return points, pose
 
     def process_frame(self, frame: np.ndarray) -> tuple[np.ndarray, bool]:

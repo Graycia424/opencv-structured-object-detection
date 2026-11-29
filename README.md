@@ -4,9 +4,9 @@
 
 Two CPU-based computer vision demos for structured targets in monocular video. Detect bright blue light bars with HSV segmentation and rotated bounding boxes, or estimate the 3D pose of a planar marker with OpenCV PnP.
 
-![First, middle, and near-end frames from the bundled OpenCV demos](docs/preview.jpg)
+![First, middle, and near-end frames from light-bar detection and composite-marker pose estimation](docs/preview.jpg)
 
-[Download the annotated videos](https://github.com/Graycia424/opencv-structured-object-detection/releases).
+[Watch the composite-marker pose demo](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest/download/pose.mp4) · [All demo videos](https://github.com/Graycia424/opencv-structured-object-detection/releases/latest)
 
 ## Quickstart
 
@@ -29,13 +29,15 @@ Both commands summarize processed frames, detections and processing speed. Illum
 
 ## Bundled sample results
 
-A [GitHub Actions validation run](https://github.com/Graycia424/opencv-structured-object-detection/actions) on Ubuntu with Python 3.12 and OpenCV 4.14 produced the following results. Frame counts describe detections accepted by each demo on these clips. CPU processing times exclude decoding and encoding.
+A [GitHub Actions validation run](https://github.com/Graycia424/opencv-structured-object-detection/actions/runs/46216297121) on Ubuntu with Python 3.12 and OpenCV 4.14 produced the following results. Frame counts describe detections accepted by each demo on these clips. CPU processing times exclude decoding and encoding.
 
 | Demo | Resolution | Frames with a detection | Processing time |
 | --- | --- | --- | --- |
-| Blue light detection | 640 × 480 | 625 / 625 | 1.38 ms/frame |
-| Composite-marker pose | 1280 × 720 | 303 / 303 | 4.02 ms/frame |
-| Four-square pose | 1280 × 720 | 303 / 303 | 4.08 ms/frame |
+| Blue light detection | 640 × 480 | 625 / 625 | 1.49 ms/frame |
+| Composite-marker pose | 1280 × 720 | 303 / 303 | 4.45 ms/frame |
+| Four-square pose | 1280 × 720 | 303 / 303 | 4.56 ms/frame |
+
+On the 30 FPS pose clip, the largest change in estimated orientation between consecutive frames was 0.83° in both modes. The largest relative movement of a projected axis endpoint was 1.07 pixels, measured from the projected origin. [Frame-by-frame validation](https://github.com/Graycia424/opencv-structured-object-detection/actions/runs/46216297117)
 
 ## Explore the stages
 
