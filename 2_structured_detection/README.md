@@ -51,7 +51,7 @@ Three contour bounding strategies are implemented for comparing detection accura
 | Version | Method                                         | Features                                 | Suitable Scenarios                                   |
 | ------- | ---------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
 | v1      | `boundingRect` (horizontal rectangle)          | Fast and simple                          | Nearly horizontal targets, real-time priority        |
-| v2      | `approxPolyDP` + `boundingRect`                | Smoother contours, reduces over-bounding | Slightly irregular contours                          |
+| v2      | `approxPolyDP` + `boundingRect`                | Fewer vertices before box fitting | Slightly irregular contours                          |
 | v3      | `minAreaRect` (minimum area rotated rectangle) | Fits any angle, most compact bounding    | Targets with significant tilt or complex orientation |
 
 ---
@@ -77,7 +77,7 @@ Uses raw contours to generate horizontal bounding rectangles. Computationally ch
 ### v2 — Polygon Approximation + Horizontal Rectangle
 
 First applies `approxPolyDP` to simplify contours, then generates bounding rectangles.
-This reduces the influence of edge noise on bounding results.
+The box is fitted to the vertices of the simplified polygon.
 
 ```python
 epsilon = 0.01 * cv2.arcLength(cnt, True)
@@ -87,7 +87,7 @@ cv2.drawContours(result_img, [approx], -1, (0, 255, 0), 2)
 
 ![v2 Optimized Result](assets/arrow_poly_v2_20251012_194948.png)
 
-Adjusting the approximation accuracy produces smoother contours.
+A larger approximation tolerance can produce a polygon with fewer vertices.
 
 ---
 
@@ -227,15 +227,7 @@ return the binary mask, annotated image, and box geometry.
 
 ## Why Polygon Approximation (`approxPolyDP`) Is Used
 
-Although `findContours` extracts full boundary points, raw contours often contain many small points, which are unsuitable for geometric analysis and stable bounding.
-
-`approxPolyDP` geometrically simplifies the contour and provides:
-
-* Edge jitter removal for more stable contours
-* Reduced computational complexity for downstream geometric processing
-* Structured contours for tighter bounding box generation
-
-In structured color target detection, polygon approximation is **not only for visual smoothing but also a fundamental step for structured target analysis**.
+`approxPolyDP` represents the contour in one frame with a polygon. In v2, `epsilon` is 1% of the contour perimeter and sets the maximum allowed deviation from the contour. `boundingRect` then fits an axis-aligned box to the resulting vertices.
 
 ---
 
@@ -292,7 +284,7 @@ HSV 颜色分割
 | 版本 | 方法                              | 特点            | 适用场景           |
 | -- | ------------------------------- | ------------- | -------------- |
 | v1 | `boundingRect` 水平矩形             | 速度快、实现简单      | 目标近似水平，对实时性要求高 |
-| v2 | `approxPolyDP` + `boundingRect` | 轮廓更平滑，减少过度框选  | 轮廓略不规则的目标      |
+| v2 | `approxPolyDP` + `boundingRect` | 简化轮廓顶点后再框选  | 轮廓略不规则的目标      |
 | v3 | `minAreaRect` 最小旋转矩形            | 可匹配任意角度，框选最紧凑 | 目标存在明显倾斜的复杂场景  |
 
 ---
@@ -318,7 +310,7 @@ HSV 颜色分割
 ### v2 — 多边形近似 + 水平矩形框
 
 先使用 `approxPolyDP` 对轮廓进行几何简化，再生成矩形框。
-这减少了边缘噪声对框选结果的影响。
+水平框由简化后保留的多边形顶点确定。
 
 ```python
 epsilon = 0.01 * cv2.arcLength(cnt, True)
@@ -328,7 +320,7 @@ cv2.drawContours(result_img, [approx], -1, (0, 255, 0), 2)
 
 ![v2 优化后结果](assets/arrow_poly_v2_20251012_194948.png)
 
-调节近似精度可获得更平滑轮廓。
+增大近似容差通常会减少保留的顶点。
 
 ---
 
@@ -464,15 +456,7 @@ python 2_structured_detection/v3_spin.py
 
 ## 附：为何使用多边形近似（`approxPolyDP`）
 
-虽然 `findContours` 能提取完整边界点，但原始轮廓通常包含许多细碎点，不利于几何分析和稳定框选。
-
-`approxPolyDP` 对轮廓进行几何简化，可：
-
-* 消除边缘抖动，提高轮廓稳定性
-* 降低计算复杂度，便于后续几何处理
-* 提供结构化轮廓，实现更紧凑的包围框
-
-在结构化颜色目标检测中，多边形近似不仅用于视觉平滑，更是**结构化目标分析的基础步骤**。
+`approxPolyDP` 用多边形表示单帧图像中的轮廓。v2 将 `epsilon` 设为轮廓周长的 1%，作为多边形近似的允许误差上限。随后，`boundingRect` 根据保留的顶点计算水平包围框。
 
 ---
 
